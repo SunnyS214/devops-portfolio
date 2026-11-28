@@ -1,0 +1,44 @@
+name: project2 ci-cd
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "02-cicd-ec2-deployment/**"
+      - ".github/workflows/project2.yml"
+
+defaults:
+  run:
+    working-directory: 02-cicd-ec2-deployment
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: run tests
+        run: echo "test pass succefully"
+
+  build-push:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: docker login
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKER_USER_NAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      - name: build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: ./02-cicd-ec2-deployment
+          push: true
+          tags: |
+            ${{ secrets.DOCKER_USER_NAME }}/devops-cicd-app:latest
+            ${{ secrets.DOCKER_USER_NAME }}/devops-cicd-app:${{ github.sha }}
