@@ -30,7 +30,7 @@ jobs:
       - name: build and push
         uses: docker/build-push-action@v6
         with:
-          context: .
+          context: ./02-cicd-ec2-deployment
           push: true
           tags: |
             ${{ secrets.DOCKER_USER_NAME }}/devops-cicd-app:latest
