@@ -1,19 +1,25 @@
-name: ci-cd pipeline
+name: project2 ci-cd
 
 on:
   push:
     branches: [main]
+    paths:
+      - "02-cicd-ec2-deployment/**"
+      - ".github/workflows/project2.yml"
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 02-cicd-ec2-deployment
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: run tests
-        run: echo "test are passed"
+        run: npm test
 
   build-push:
     needs: test
@@ -35,3 +41,23 @@ jobs:
           tags: |
             ${{ secrets.DOCKER_USER_NAME }}/devops-cicd-app:latest
             ${{ secrets.DOCKER_USER_NAME }}/devops-cicd-app:${{ github.sha }}
+
+  deploy:
+    needs: build-push
+    runs-on: ubuntu-latest
+    steps:
+      - name: deploy to ec2
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.EC2_HOST }}
+          username: ubuntu
+          key: ${{ secrets.EC2_SSH_KEY }}
+          script: |
+            docker pull ${{ secrets.DOCKER_USER_NAME }}/devops-cicd-app:${{ github.sha }}
+            docker rm -f myapp || true
+            docker run -d --name myapp -p 3000:3000 --restart unless-stopped ${{ secrets.DOCKER_USER_NAME }}/devops-cicd-app:${{ github.sha }}
+
+      - name: health check
+        run: |
+          sleep 10
+          curl -f http://${{ secrets.EC2_HOST }}:3000/health
